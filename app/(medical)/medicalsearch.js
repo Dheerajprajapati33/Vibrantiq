@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   SafeAreaView,
   ScrollView,
@@ -11,12 +12,97 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Picker } from "@react-native-picker/picker";
+import { fetchDistricts, fetchStates, fetchSubdistricts } from "../../utils/lgdApi";
 
 const MedicalSearch = () => {
+  // LGD Hierarchy State
+  const [statesList, setStatesList] = useState([]);
+  const [districtsList, setDistrictsList] = useState([]);
+  const [tehsilsList, setTehsilsList] = useState([]);
+
+  const [selectedStateCode, setSelectedStateCode] = useState("");
+  const [selectedDistrictCode, setSelectedDistrictCode] = useState("");
+
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingTehsils, setLoadingTehsils] = useState(false);
+
   // Location states
   const [stateName, setStateName] = useState("");
   const [district, setDistrict] = useState("");
   const [tehsil, setTehsil] = useState("");
+
+  // Load states on mount
+  useEffect(() => {
+    let isMounted = true;
+    const loadStates = async () => {
+      setLoadingStates(true);
+      try {
+        const list = await fetchStates();
+        if (isMounted) setStatesList(list);
+      } catch (err) {
+        console.error("Failed to load states for medical search:", err);
+      } finally {
+        if (isMounted) setLoadingStates(false);
+      }
+    };
+    loadStates();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleStateChange = async (stateCode) => {
+    setSelectedStateCode(stateCode);
+    const foundState = statesList.find((s) => String(s.code) === String(stateCode));
+    setStateName(foundState ? foundState.name : "");
+
+    // Reset children
+    setDistrict("");
+    setSelectedDistrictCode("");
+    setDistrictsList([]);
+    setTehsil("");
+    setTehsilsList([]);
+
+    if (stateCode) {
+      setLoadingDistricts(true);
+      try {
+        const dList = await fetchDistricts(stateCode);
+        setDistrictsList(dList);
+      } catch (err) {
+        console.error("Failed to load districts:", err);
+      } finally {
+        setLoadingDistricts(false);
+      }
+    }
+  };
+
+  const handleDistrictChange = async (distCode) => {
+    setSelectedDistrictCode(distCode);
+    const foundDistrict = districtsList.find((d) => String(d.code) === String(distCode));
+    setDistrict(foundDistrict ? foundDistrict.name : "");
+
+    // Reset children
+    setTehsil("");
+    setTehsilsList([]);
+
+    if (distCode) {
+      setLoadingTehsils(true);
+      try {
+        const tList = await fetchSubdistricts(distCode);
+        setTehsilsList(tList);
+      } catch (err) {
+        console.error("Failed to load tehsils:", err);
+      } finally {
+        setLoadingTehsils(false);
+      }
+    }
+  };
+
+  const handleTehsilChange = (selectedTehsilName) => {
+    setTehsil(selectedTehsilName);
+  };
 
   // Search option states
   const [searchOption, setSearchOption] = useState("specialist");
@@ -98,35 +184,102 @@ const MedicalSearch = () => {
               Location Detail / स्थान विवरण
             </Text>
 
+            {/* State Picker */}
             <Text style={styles.label}>State Name / राज्य का नाम</Text>
+            <View style={styles.pickerBox}>
+              {loadingStates ? (
+                <View style={styles.loadingBox}>
+                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <Text style={styles.loadingText}>Loading States / लोड हो रहा है...</Text>
+                </View>
+              ) : (
+                <Picker
+                  selectedValue={selectedStateCode}
+                  onValueChange={(val) => handleStateChange(val)}
+                >
+                  <Picker.Item label="Select State / राज्य चुनें" value="" />
+                  {statesList.map((state) => (
+                    <Picker.Item key={state.code} label={state.name} value={state.code} />
+                  ))}
+                </Picker>
+              )}
+            </View>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Enter State Name"
-              placeholderTextColor="#9CA3AF"
-              value={stateName}
-              onChangeText={setStateName}
-            />
-
+            {/* District Picker */}
             <Text style={styles.label}>District Name / जिले का नाम</Text>
+            <View style={styles.pickerBox}>
+              {loadingDistricts ? (
+                <View style={styles.loadingBox}>
+                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <Text style={styles.loadingText}>Loading Districts / लोड हो रहा है...</Text>
+                </View>
+              ) : (
+                <Picker
+                  selectedValue={selectedDistrictCode}
+                  enabled={!!selectedStateCode && !loadingDistricts}
+                  onValueChange={(val) => handleDistrictChange(val)}
+                >
+                  <Picker.Item
+                    label={
+                      selectedStateCode
+                        ? "Select District / जिला चुनें"
+                        : "First select state / पहले राज्य चुनें"
+                    }
+                    value=""
+                  />
+                  {districtsList.map((dist) => (
+                    <Picker.Item
+                      key={dist.code}
+                      label={dist.name}
+                      value={dist.code}
+                    />
+                  ))}
+                </Picker>
+              )}
+            </View>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Enter District Name"
-              placeholderTextColor="#9CA3AF"
-              value={district}
-              onChangeText={setDistrict}
-            />
-
+            {/* Tehsil Picker */}
             <Text style={styles.label}>Tehsil Name / तहसील का नाम</Text>
-
-            <TextInput
-              style={[styles.input, styles.lastInput]}
-              placeholder="Enter Tehsil Name"
-              placeholderTextColor="#9CA3AF"
-              value={tehsil}
-              onChangeText={setTehsil}
-            />
+            {selectedDistrictCode && !loadingTehsils && tehsilsList.length === 0 ? (
+              <TextInput
+                style={[styles.input, styles.lastInput]}
+                placeholder="Enter Tehsil Name / तहसील दर्ज करें"
+                placeholderTextColor="#9CA3AF"
+                value={tehsil}
+                onChangeText={setTehsil}
+              />
+            ) : (
+              <View style={[styles.pickerBox, styles.lastInput]}>
+                {loadingTehsils ? (
+                  <View style={styles.loadingBox}>
+                    <ActivityIndicator size="small" color="#7C3AED" />
+                    <Text style={styles.loadingText}>Loading Tehsils / लोड हो रहा है...</Text>
+                  </View>
+                ) : (
+                  <Picker
+                    selectedValue={tehsil}
+                    enabled={!!selectedDistrictCode && !loadingTehsils}
+                    onValueChange={(val) => handleTehsilChange(val)}
+                  >
+                    <Picker.Item
+                      label={
+                        selectedDistrictCode
+                          ? (tehsilsList.length > 0 ? "Select Tehsil / तहसील चुनें" : "No Tehsils Found")
+                          : "First select district / पहले जिला चुनें"
+                      }
+                      value=""
+                    />
+                    {tehsilsList.map((t) => (
+                      <Picker.Item
+                        key={t.code || t.name}
+                        label={t.name}
+                        value={t.name}
+                      />
+                    ))}
+                  </Picker>
+                )}
+              </View>
+            )}
           </View>
 
           {/* Search Option Card */}
@@ -326,6 +479,31 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#111827",
     backgroundColor: "#FFFFFF",
+  },
+
+  pickerBox: {
+    minHeight: 56,
+    borderWidth: 1,
+    borderColor: "#E6DCEC",
+    borderRadius: 17,
+    backgroundColor: "#FFFFFF",
+    overflow: "hidden",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+
+  loadingBox: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 18,
+  },
+
+  loadingText: {
+    marginLeft: 10,
+    fontSize: 15,
+    color: "#6B7280",
   },
 
   lastInput: {
