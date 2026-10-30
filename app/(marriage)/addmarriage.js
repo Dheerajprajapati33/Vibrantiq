@@ -3,8 +3,9 @@ import { Picker } from "@react-native-picker/picker";
 import CheckBox from "expo-checkbox";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -20,7 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import ShowAllDealerModal from "../../components/ShowAllDealerModal";
 
 import { useInsertMarriageMutation } from "../../redux/marriage/marriageApi";
-import { STATE_DISTRICT_DATA } from "../../utils/indiaStatesDistricts";
+import { fetchDistricts, fetchStates, fetchSubdistricts } from "../../utils/lgdApi";
 
 export default function AddMarriage() {
   const [fullName, setFullName] = useState("");
@@ -79,18 +80,92 @@ export default function AddMarriage() {
   const [FatherIncome, setFatherIncome] = useState("");
   const [MotherWork, setMotherWork] = useState("");
   const [MotherIncome, setMotherIncome] = useState("");
+  // LGD Hierarchy State
+  const [statesList, setStatesList] = useState([]);
+  const [districtsList, setDistrictsList] = useState([]);
+  const [tehsilsList, setTehsilsList] = useState([]);
+
+  const [selectedStateCode, setSelectedStateCode] = useState("");
+  const [selectedDistrictCode, setSelectedDistrictCode] = useState("");
+
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingTehsils, setLoadingTehsils] = useState(false);
+
   const [MarrageState, setMarrageState] = useState("");
   const [District, setDistrict] = useState("");
+  const [Tehsil, setTehsil] = useState("");
 
-  const handleStateChange = (selectedState) => {
-    setMarrageState(selectedState);
+  // Load states from LGD API on mount
+  useEffect(() => {
+    let isMounted = true;
+    const loadStates = async () => {
+      setLoadingStates(true);
+      try {
+        const list = await fetchStates();
+        if (isMounted) setStatesList(list);
+      } catch (err) {
+        console.error("Failed to load states:", err);
+      } finally {
+        if (isMounted) setLoadingStates(false);
+      }
+    };
+    loadStates();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleStateChange = async (stateCode) => {
+    setSelectedStateCode(stateCode);
+    const foundState = statesList.find((s) => String(s.code) === String(stateCode));
+    setMarrageState(foundState ? foundState.name : "");
+
+    // Reset children
     setDistrict("");
+    setSelectedDistrictCode("");
+    setDistrictsList([]);
+    setTehsil("");
+    setTehsilsList([]);
+
+    if (stateCode) {
+      setLoadingDistricts(true);
+      try {
+        const dList = await fetchDistricts(stateCode);
+        setDistrictsList(dList);
+      } catch (err) {
+        console.error("Failed to load districts:", err);
+      } finally {
+        setLoadingDistricts(false);
+      }
+    }
   };
 
-  const districtList = MarrageState
-    ? STATE_DISTRICT_DATA[MarrageState] || []
-    : [];
-  const [Tehsil, setTehsil] = useState("");
+  const handleDistrictChange = async (distCode) => {
+    setSelectedDistrictCode(distCode);
+    const foundDistrict = districtsList.find((d) => String(d.code) === String(distCode));
+    setDistrict(foundDistrict ? foundDistrict.name : "");
+
+    // Reset children
+    setTehsil("");
+    setTehsilsList([]);
+
+    if (distCode) {
+      setLoadingTehsils(true);
+      try {
+        const tList = await fetchSubdistricts(distCode);
+        setTehsilsList(tList);
+      } catch (err) {
+        console.error("Failed to load tehsils:", err);
+      } finally {
+        setLoadingTehsils(false);
+      }
+    }
+  };
+
+  const handleTehsilChange = (selectedTehsilName) => {
+    setTehsil(selectedTehsilName);
+  };
   const [Pincode, setPincode] = useState("");
   const [WardNumber, setWardNumber] = useState("");
   const [LandMark, setLandMark] = useState("");
@@ -778,45 +853,59 @@ export default function AddMarriage() {
             </Text>
 
             <View style={[styles.pickerBox, { marginBottom: 15 }]}>
-              <Picker
-                selectedValue={MarrageState}
-                onValueChange={(value) => handleStateChange(value)}
-              >
-                <Picker.Item label="Select State / राज्य चुनें" value="" />
-                {Object.keys(STATE_DISTRICT_DATA).map((state) => (
-                  <Picker.Item key={state} label={state} value={state} />
-                ))}
-              </Picker>
+              {loadingStates ? (
+                <View style={{ padding: 14, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <Text style={{ marginLeft: 10, color: "#666" }}>Loading States / लोड हो रहा है...</Text>
+                </View>
+              ) : (
+                <Picker
+                  selectedValue={selectedStateCode}
+                  onValueChange={(value) => handleStateChange(value)}
+                >
+                  <Picker.Item label="Select State / राज्य चुनें" value="" />
+                  {statesList.map((state) => (
+                    <Picker.Item key={state.code} label={state.name} value={state.code} />
+                  ))}
+                </Picker>
+              )}
             </View>
 
-            {/* City */}
+            {/* City / District */}
 
             <Text style={styles.label}>
               District <Text style={styles.required}> *</Text>
             </Text>
 
             <View style={[styles.pickerBox, { marginBottom: 15 }]}>
-              <Picker
-                selectedValue={District}
-                enabled={!!MarrageState}
-                onValueChange={(value) => setDistrict(value)}
-              >
-                <Picker.Item
-                  label={
-                    MarrageState
-                      ? "Select District / जिला चुनें"
-                      : "First select state / पहले राज्य चुनें"
-                  }
-                  value=""
-                />
-                {districtList.map((district) => (
+              {loadingDistricts ? (
+                <View style={{ padding: 14, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+                  <ActivityIndicator size="small" color="#7C3AED" />
+                  <Text style={{ marginLeft: 10, color: "#666" }}>Loading Districts / लोड हो रहा है...</Text>
+                </View>
+              ) : (
+                <Picker
+                  selectedValue={selectedDistrictCode}
+                  enabled={!!selectedStateCode && !loadingDistricts}
+                  onValueChange={(value) => handleDistrictChange(value)}
+                >
                   <Picker.Item
-                    key={district}
-                    label={district}
-                    value={district}
+                    label={
+                      selectedStateCode
+                        ? "Select District / जिला चुनें"
+                        : "First select state / पहले राज्य चुनें"
+                    }
+                    value=""
                   />
-                ))}
-              </Picker>
+                  {districtsList.map((district) => (
+                    <Picker.Item
+                      key={district.code}
+                      label={district.name}
+                      value={district.code}
+                    />
+                  ))}
+                </Picker>
+              )}
             </View>
 
             {/* Tehsil */}
@@ -825,12 +914,45 @@ export default function AddMarriage() {
               Tehsil <Text style={styles.required}> *</Text>
             </Text>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Enter Tehsil"
-              value={Tehsil}
-              onChangeText={setTehsil}
-            />
+            {selectedDistrictCode && !loadingTehsils && tehsilsList.length === 0 ? (
+              <TextInput
+                style={styles.input}
+                placeholder="Enter Tehsil / तहसील दर्ज करें"
+                value={Tehsil}
+                onChangeText={setTehsil}
+              />
+            ) : (
+              <View style={[styles.pickerBox, { marginBottom: 15 }]}>
+                {loadingTehsils ? (
+                  <View style={{ padding: 14, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+                    <ActivityIndicator size="small" color="#7C3AED" />
+                    <Text style={{ marginLeft: 10, color: "#666" }}>Loading Tehsils / लोड हो रहा है...</Text>
+                  </View>
+                ) : (
+                  <Picker
+                    selectedValue={Tehsil}
+                    enabled={!!selectedDistrictCode && !loadingTehsils}
+                    onValueChange={(value) => handleTehsilChange(value)}
+                  >
+                    <Picker.Item
+                      label={
+                        selectedDistrictCode
+                          ? (tehsilsList.length > 0 ? "Select Tehsil / तहसील चुनें" : "No Tehsils Found")
+                          : "First select district / पहले जिला चुनें"
+                      }
+                      value=""
+                    />
+                    {tehsilsList.map((t) => (
+                      <Picker.Item
+                        key={t.code || t.name}
+                        label={t.name}
+                        value={t.name}
+                      />
+                    ))}
+                  </Picker>
+                )}
+              </View>
+            )}
 
             {/* Pin */}
 
