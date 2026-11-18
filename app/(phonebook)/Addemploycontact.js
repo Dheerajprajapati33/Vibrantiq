@@ -3,6 +3,7 @@ import { Picker } from "@react-native-picker/picker";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
@@ -14,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { useInsertEmployeeMutation } from "../../redux/phonebook/phonebook";
+import { getCurrentLocationData } from "../../utils/locationHelper";
 
 export default function AddEmployContact() {
   const [stateName, setStateName] = useState("");
@@ -42,12 +44,17 @@ export default function AddEmployContact() {
   const [selfOrgEmail, setSelfOrgEmail] = useState("");
   const [selfOrgWork, setSelfOrgWork] = useState("");
   const [contactOption, setContactOption] = useState("");
+  const [loadingLocation, setLoadingLocation] = useState(false);
 
   const getGoogleLocation = async () => {
-    // Example: fetch from device location
-    const location = await getCurrentLocation(); // your location fetching logic
-    setLatitude(location.latitude.toString());
-    setLongitude(location.longitude.toString());
+    setLoadingLocation(true);
+    const data = await getCurrentLocationData();
+    if (data) {
+      setLatitude(data.latitude.toString());
+      setLongitude(data.longitude.toString());
+      setGoogleLocation(data.mapsUrl);
+    }
+    setLoadingLocation(false);
   };
 
   const [insertEmployee, { isLoading }] = useInsertEmployeeMutation();
@@ -222,13 +229,30 @@ export default function AddEmployContact() {
                 // onChangeText={setAddress3}
               />
 
-              <Text style={styles.label}>Google location</Text>
+              <View style={styles.locationHeaderRow}>
+                <Text style={styles.label}>Google location</Text>
+
+                <TouchableOpacity
+                  style={styles.locationBtn}
+                  onPress={getGoogleLocation}
+                  disabled={loadingLocation}
+                >
+                  {loadingLocation ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="location" size={15} color="#FFFFFF" />
+                      <Text style={styles.locationBtnText}>Use Current</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
 
               <TextInput
                 style={styles.input}
-                placeholder="Enter Google location"
-                // value={address3}
-                // onChangeText={setAddress3}
+                placeholder="Enter Google location (or use current)"
+                value={googleLocation}
+                onChangeText={setGoogleLocation}
               />
             </View>
 
@@ -483,6 +507,27 @@ const styles = StyleSheet.create({
   switchText: {
     fontSize: 14,
     color: "#374151",
+    fontWeight: "600",
+  },
+  locationHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  locationBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#7C3AED",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
+  },
+  locationBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
     fontWeight: "600",
   },
 });

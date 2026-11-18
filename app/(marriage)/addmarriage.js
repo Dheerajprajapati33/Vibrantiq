@@ -21,7 +21,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import ShowAllDealerModal from "../../components/ShowAllDealerModal";
 
 import { useInsertMarriageMutation } from "../../redux/marriage/marriageApi";
+import { Ionicons } from "@expo/vector-icons";
 import { fetchDistricts, fetchStates, fetchSubdistricts } from "../../utils/lgdApi";
+import { getCurrentLocationData } from "../../utils/locationHelper";
 
 export default function AddMarriage() {
   const [fullName, setFullName] = useState("");
@@ -175,6 +177,16 @@ export default function AddMarriage() {
   const [address2, setAddress2] = useState("");
   const [address3, setAddress3] = useState("");
   const [googleLocation, setGoogleLocation] = useState("");
+  const [loadingLocation, setLoadingLocation] = useState(false);
+
+  const handleGetCurrentLocation = async () => {
+    setLoadingLocation(true);
+    const data = await getCurrentLocationData();
+    if (data) {
+      setGoogleLocation(data.mapsUrl);
+    }
+    setLoadingLocation(false);
+  };
   const [selectedDealerId, setSelectedDealerId] = useState(null);
 
   const [legalDocument, setLegalDocument] = useState(false);
@@ -1040,11 +1052,28 @@ export default function AddMarriage() {
               onChangeText={setAddress3}
             />
 
-            <Text style={styles.label}>Google Location</Text>
+            <View style={styles.locationHeaderRow}>
+              <Text style={styles.label}>Google Location</Text>
+
+              <TouchableOpacity
+                style={styles.locationBtn}
+                onPress={handleGetCurrentLocation}
+                disabled={loadingLocation}
+              >
+                {loadingLocation ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="location" size={15} color="#FFFFFF" />
+                    <Text style={styles.locationBtnText}>Use Current</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
 
             <TextInput
               style={styles.input}
-              placeholder="Get Current Location"
+              placeholder="Get Current Location (or paste map link)"
               value={googleLocation}
               onChangeText={setGoogleLocation}
             />
@@ -1431,5 +1460,26 @@ const styles = StyleSheet.create({
     color: "red",
     fontSize: 12,
     fontWeight: "bold",
+  },
+  locationHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  locationBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#7C3AED",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
+  },
+  locationBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "600",
   },
 });

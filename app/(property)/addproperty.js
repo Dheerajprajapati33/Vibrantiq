@@ -27,6 +27,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { useInsertPropertyMutation } from "../../redux/property/propertyApi";
 import { fetchDistricts, fetchStates, fetchSubdistricts } from "../../utils/lgdApi";
+import { getCurrentLocationData } from "../../utils/locationHelper";
 
 ///eas build --platform android --profile production
 
@@ -195,6 +196,16 @@ export default function AddProperty() {
 
   const [wardNo, setWardNo] = useState("");
   const [latLong, setLatLong] = useState("");
+  const [loadingLocation, setLoadingLocation] = useState(false);
+
+  const handleGetCurrentLocation = async () => {
+    setLoadingLocation(true);
+    const data = await getCurrentLocationData();
+    if (data) {
+      setLatLong(data.mapsUrl);
+    }
+    setLoadingLocation(false);
+  };
 
   const [measurement, setMeasurement] = useState("");
 
@@ -762,14 +773,31 @@ export default function AddProperty() {
                 onChangeText={setAddress2}
               />
 
-              <Text style={styles.label}>
-                Google Location/गूगल लोकेशन
-                <Text style={styles.required}> *</Text>
-              </Text>
+              <View style={styles.locationHeaderRow}>
+                <Text style={styles.label}>
+                  Google Location/गूगल लोकेशन
+                  <Text style={styles.required}> *</Text>
+                </Text>
+
+                <TouchableOpacity
+                  style={styles.locationBtn}
+                  onPress={handleGetCurrentLocation}
+                  disabled={loadingLocation}
+                >
+                  {loadingLocation ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="location" size={15} color="#FFFFFF" />
+                      <Text style={styles.locationBtnText}>Use Current</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
 
               <TextInput
                 style={styles.input}
-                placeholder="Get Current Location"
+                placeholder="Get Current Location (or paste map link)"
                 value={latLong}
                 onChangeText={setLatLong}
               />
@@ -1667,5 +1695,26 @@ const styles = StyleSheet.create({
     color: "red",
     fontSize: 12,
     fontWeight: "bold",
+  },
+  locationHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  locationBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#7C3AED",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
+  },
+  locationBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "600",
   },
 });

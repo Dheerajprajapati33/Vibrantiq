@@ -146,7 +146,7 @@ export default function ForgotOTP() {
 
     const setupSmsReader = async () => {
       try {
-        setStatusMessage("Requesting SMS permission...");
+        setStatusMessage("Waiting for OTP SMS...");
 
         const permissionGranted = await requestReceiveSmsPermission();
 
@@ -288,6 +288,8 @@ export default function ForgotOTP() {
               editable={true}
               keyboardType="number-pad"
               maxLength={6}
+              autoComplete="sms-otp"
+              textContentType="oneTimeCode"
               placeholder="Enter 6-digit OTP"
               placeholderTextColor="#999"
               style={[styles.input, userOtp.length === 6 && styles.filledInput]}
@@ -306,7 +308,7 @@ export default function ForgotOTP() {
             </View>
 
             <Text style={styles.securityText}>
-              For security, this OTP cannot be typed or pasted manually.
+              Enter the 6-digit OTP or wait for auto-detection.
             </Text>
 
             <TouchableOpacity

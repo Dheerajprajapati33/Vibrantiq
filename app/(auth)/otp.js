@@ -332,6 +332,8 @@ export default function OTP() {
               editable={true}
               keyboardType="number-pad"
               maxLength={6}
+              autoComplete="sms-otp"
+              textContentType="oneTimeCode"
               placeholder="Enter 6-digit OTP"
               placeholderTextColor="#999"
               style={[styles.input, otp.length === 6 && styles.filledInput]}
@@ -339,8 +341,8 @@ export default function OTP() {
 
             
             <Text style={styles.securityText}>
-              OTP will be automatically read from the SMS received on this
-              device. Manual entry is disabled.
+              Enter the 6-digit OTP or wait for auto-detection.
+
             </Text>
 
             <TouchableOpacity

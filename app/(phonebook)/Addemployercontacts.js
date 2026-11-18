@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -14,6 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useInsertEmployersMutation } from "../../redux/phonebook/phonebook";
+import { getCurrentLocationData } from "../../utils/locationHelper";
 
 export default function AddGroupAdmin() {
   // Group Admin Basic Info
@@ -40,6 +42,16 @@ export default function AddGroupAdmin() {
   const [alfaNumber, setAlfaNumber] = useState("");
   const [wardNumber, setWardNumber] = useState("");
   const [googleLocation, setGoogleLocation] = useState("");
+  const [loadingLocation, setLoadingLocation] = useState(false);
+
+  const handleGetCurrentLocation = async () => {
+    setLoadingLocation(true);
+    const data = await getCurrentLocationData();
+    if (data) {
+      setGoogleLocation(data.mapsUrl);
+    }
+    setLoadingLocation(false);
+  };
 
   const [insertEmployers, { isLoading }] = useInsertEmployersMutation();
 
@@ -289,13 +301,30 @@ export default function AddGroupAdmin() {
                 // onChangeText={setAddress3}
               />
 
-              <Text style={styles.label}>Google location</Text>
+              <View style={styles.locationHeaderRow}>
+                <Text style={styles.label}>Google location</Text>
+
+                <TouchableOpacity
+                  style={styles.locationBtn}
+                  onPress={handleGetCurrentLocation}
+                  disabled={loadingLocation}
+                >
+                  {loadingLocation ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="location" size={15} color="#FFFFFF" />
+                      <Text style={styles.locationBtnText}>Use Current</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
 
               <TextInput
                 style={styles.input}
-                placeholder="Enter Google location"
-                // value={address3}
-                // onChangeText={setAddress3}
+                placeholder="Enter Google location (or use current)"
+                value={googleLocation}
+                onChangeText={setGoogleLocation}
               />
             </View>
 
@@ -508,5 +537,26 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     fontWeight: "700",
+  },
+  locationHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  locationBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#7C3AED",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
+  },
+  locationBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "600",
   },
 });

@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, PermissionsAndroid, Platform, StyleSheet, Text, View } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
@@ -11,8 +11,22 @@ const AddContact = () => {
   const [storageLoading, setStorageLoading] = useState(true);
 
   useEffect(() => {
+    requestLocationPermission();
     loadUserData();
   }, []);
+
+  const requestLocationPermission = async () => {
+    if (Platform.OS === "android") {
+      try {
+        await PermissionsAndroid.requestMultiple([
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+        ]);
+      } catch (err) {
+        console.log("LOCATION PERMISSION ERROR:", err);
+      }
+    }
+  };
 
   const loadUserData = async () => {
     try {
@@ -62,6 +76,7 @@ const AddContact = () => {
         style={styles.webview}
         javaScriptEnabled={true}
         domStorageEnabled={true}
+        geolocationEnabled={true}
         startInLoadingState={true}
         onLoadStart={() => {
           console.log("ADD CONTACT WEBVIEW LOAD START:", websiteUrl);
