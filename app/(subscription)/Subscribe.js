@@ -16,11 +16,14 @@ import { useShowUpiMutation } from "../../redux/auth/authApi";
 import { useInsertSubscriptionMutation } from "../../redux/subscription/subscriptionApi";
 
 export default function Subscribe() {
-  // ✅ Get SubscriptionName from params using Expo Router hook
-  const { SubscriptionName } = useLocalSearchParams();
+  // ✅ Get SubscriptionName & optional payment reference from params using Expo Router hook
+  const { SubscriptionName, paymentId, merchantOrderId } =
+    useLocalSearchParams();
 
   const [phone, setPhone] = useState("");
-  const [utrNumber, setUtrNumber] = useState("");
+  const [utrNumber, setUtrNumber] = useState(
+    () => paymentId || merchantOrderId || "",
+  );
 
   const [showUpi, { data: upiData, isLoading: upiLoading, error: upiError }] =
     useShowUpiMutation();

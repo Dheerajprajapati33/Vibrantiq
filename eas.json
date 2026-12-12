@@ -15,6 +15,13 @@
       "autoIncrement": true,
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_PHONEPE_CLIENT_ID": "M235XYY2ULWVV_2612121303",
+        "EXPO_PUBLIC_PHONEPE_CLIENT_VERSION": "1",
+        "EXPO_PUBLIC_PHONEPE_CLIENT_SECRET": "MmY3ZmU4NDMtZTA2Ni00Njg5LTkyYmMtOTRlMWE4NDY0NGYx",
+        "EXPO_PUBLIC_PHONEPE_BASE_URL": "https://api-preprod.phonepe.com/apis/pg-sandbox",
+        "EXPO_PUBLIC_PHONEPE_REDIRECT_URL": "https://vibrantiq.local/phonepe-callback"
       }
     }
   },

@@ -11,17 +11,14 @@ import {
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  useCreateSubscriptionMutation,
-  useGetPlansQuery,
-  useVerifyPaymentMutation,
-} from "../../redux/Plan/PlanApi";
-
-import { payment } from "../../utils/razorpayPayment";
+import { useGetPlansQuery } from "../../redux/Plan/PlanApi";
 
 export default function Subscription() {
+  const params = useLocalSearchParams();
+
   const [selectedPlanId, setSelectedPlanId] = useState("");
 
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -29,10 +26,8 @@ export default function Subscription() {
   const [activePlan, setActivePlan] = useState(null);
   const [userPhone, setUserPhone] = useState("");
 
-  const [createSubscription] = useCreateSubscriptionMutation();
-  const [verifyPayment] = useVerifyPaymentMutation();
-
   const paymentRunningRef = useRef(false);
+  const handledOrderRef = useRef("");
 
   useEffect(() => {
     const getUserPhone = async () => {
@@ -65,6 +60,56 @@ export default function Subscription() {
     return Number(duration || 0);
   };
 
+  useEffect(() => {
+    const paymentStatus = Array.isArray(params.paymentStatus)
+      ? params.paymentStatus[0]
+      : params.paymentStatus;
+    const merchantOrderId = Array.isArray(params.merchantOrderId)
+      ? params.merchantOrderId[0]
+      : params.merchantOrderId;
+
+    if (
+      paymentStatus !== "COMPLETED" ||
+      !merchantOrderId ||
+      handledOrderRef.current === merchantOrderId
+    ) {
+      return;
+    }
+
+    handledOrderRef.current = merchantOrderId;
+
+    const getParamValue = (value) =>
+      Array.isArray(value) ? value[0] : value || "";
+
+    const durationDays = getDurationDays(getParamValue(params.durationDays));
+    const subscriptionStartDate = new Date();
+    const subscriptionExpiryDate = new Date(subscriptionStartDate);
+    subscriptionExpiryDate.setDate(
+      subscriptionExpiryDate.getDate() + durationDays,
+    );
+
+    const activatedPlan = {
+      planId: getParamValue(params.planId),
+      subscriptionName: getParamValue(params.SubscriptionName),
+      planTitle: getParamValue(params.planTitle),
+      amount: Number(getParamValue(params.amount) || 0),
+      duration: getParamValue(params.durationDays),
+      durationDays,
+      paymentId: getParamValue(params.transactionId) || merchantOrderId,
+      subscriptionStatus: "active",
+      startDate: subscriptionStartDate.toISOString(),
+      expiryDate: subscriptionExpiryDate.toISOString(),
+    };
+
+    setActivePlan(activatedPlan);
+    console.log("PHONEPE ACTIVE PLAN:", activatedPlan);
+
+    Alert.alert(
+      "Payment Successful",
+      `${activatedPlan.subscriptionName || "Subscription"} payment completed successfully.\n\nOrder ID: ${merchantOrderId}`,
+    );
+  }, [params]);
+
   const handleSubscribe = async (plan) => {
     if (paymentLoading || paymentRunningRef.current) {
       return;
@@ -84,120 +129,23 @@ export default function Subscription() {
 
       console.log("SELECTED API PLAN:", plan);
 
-      /*
-       * Subscribe button click ke turant baad
-       * Razorpay Checkout open hoga.
-       */
-      const orderResponse = await createSubscription({
-        phone: userPhone,
-
-        planId: plan.id,
-      }).unwrap();
-
-      console.log("CREATE SUBSCRIPTION RESPONSE:", orderResponse);
-
-      if (orderResponse.Status !== "Success") {
-        Alert.alert("Error", "Subscription order create nahi hua");
-
-        return;
-      }
-
-      const result = await payment({
-        key: orderResponse.Key,
-
-        orderId: orderResponse.OrderId,
-
-        amount: orderResponse.Amount,
-
-        name: "Vibrantiq",
-
-        description: plan.title,
-
-        customerName: "Test User",
-
-        customerPhone: userPhone,
-
-        customerEmail: "test@test.com",
+      router.push({
+        pathname: "/(phonepe)/phonepe-payment",
+        params: {
+          planId: String(plan.id || ""),
+          SubscriptionName: String(plan.planName || ""),
+          planTitle: String(plan.title || plan.planName || ""),
+          amount: String(plan.amount),
+          durationDays: String(plan.duration || ""),
+          phone: String(userPhone || ""),
+        },
       });
-
-      if (!result?.success) {
-        Alert.alert(
-          result?.cancelled ? "Payment Cancelled" : "Payment Failed",
-
-          result?.error?.description || "Payment could not be completed.",
-        );
-
-        return;
-      }
-
-      const verifyResponse = await verifyPayment({
-        orderId: orderResponse.OrderId,
-
-        paymentId: result.data?.razorpay_payment_id,
-
-        signature: result.data?.razorpay_signature,
-      }).unwrap();
-
-      console.log("FINAL PAYMENT VERIFY:", verifyResponse);
-
-      if (verifyResponse.Status !== "Success") {
-        Alert.alert("Payment Verification Failed", verifyResponse.Message);
-
-        return;
-      }
-
-      console.log("PAYMENT SUCCESS RESPONSE:", result.data);
-
-      const durationDays = getDurationDays(plan.duration);
-
-      const subscriptionStartDate = new Date();
-
-      const subscriptionExpiryDate = new Date(subscriptionStartDate);
-
-      subscriptionExpiryDate.setDate(
-        subscriptionExpiryDate.getDate() + durationDays,
-      );
-
-      /*
-       * Temporary frontend activation.
-       * Backend ready hone ke baad verification API lagani hai.
-       */
-      const activatedPlan = {
-        planId: plan.id,
-
-        subscriptionName: plan.planName,
-
-        planTitle: plan.title,
-
-        amount: plan.amount,
-
-        duration: plan.duration,
-
-        durationDays,
-
-        paymentId: result.data?.razorpay_payment_id || "",
-
-        subscriptionStatus: "active",
-
-        startDate: subscriptionStartDate.toISOString(),
-
-        expiryDate: subscriptionExpiryDate.toISOString(),
-      };
-
-      setActivePlan(activatedPlan);
-
-      console.log("TEMPORARY ACTIVE PLAN:", activatedPlan);
-
-      Alert.alert(
-        "Payment Successful",
-        `${plan.planName} payment completed successfully.\n\nYour plan is now active.`,
-      );
     } catch (paymentError) {
       console.log("SUBSCRIPTION PAYMENT ERROR:", paymentError);
 
       Alert.alert(
         "Payment Error",
-        paymentError?.message || "Something went wrong while opening Razorpay.",
+        paymentError?.message || "Something went wrong while opening PhonePe.",
       );
     } finally {
       paymentRunningRef.current = false;
@@ -364,7 +312,7 @@ export default function Subscription() {
                         <ActivityIndicator size="small" color="#FFFFFF" />
 
                         <Text style={styles.planButtonText}>
-                          Opening Razorpay...
+                          Opening PhonePe...
                         </Text>
                       </View>
                     ) : (
@@ -382,7 +330,7 @@ export default function Subscription() {
         )}
 
         <Text style={styles.secureText}>
-          Secure payment powered by Razorpay
+          Secure payment powered by PhonePe
         </Text>
       </ScrollView>
     </SafeAreaView>
