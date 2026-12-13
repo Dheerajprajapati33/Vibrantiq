@@ -9,6 +9,14 @@ const BASE_URL = (
   "https://api-preprod.phonepe.com/apis/pg-sandbox"
 ).replace(/\/+$/, "");
 
+// Production and Sandbox use different OAuth token URLs in PhonePe Checkout v2.
+const AUTH_URL = (
+  process.env.EXPO_PUBLIC_PHONEPE_AUTH_URL ||
+  (BASE_URL.includes("pg-sandbox")
+    ? `${BASE_URL}/v1/oauth/token`
+    : "https://api.phonepe.com/apis/identity-manager/v1/oauth/token")
+).replace(/\/+$/, "");
+
 export const PHONEPE_REDIRECT_URL =
   process.env.EXPO_PUBLIC_PHONEPE_REDIRECT_URL ||
   "https://vibrantiq.local/phonepe-callback";
@@ -36,7 +44,7 @@ export const getPhonePeAuthToken = async () => {
     grant_type: "client_credentials",
   }).toString();
 
-  const response = await fetch(`${BASE_URL}/v1/oauth/token`, {
+  const response = await fetch(AUTH_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",

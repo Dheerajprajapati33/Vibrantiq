@@ -17,10 +17,11 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_PHONEPE_CLIENT_ID": "M235XYY2ULWVV_2612121303",
+        "EXPO_PUBLIC_PHONEPE_CLIENT_ID": "SU2612111245240154590130",
         "EXPO_PUBLIC_PHONEPE_CLIENT_VERSION": "1",
-        "EXPO_PUBLIC_PHONEPE_CLIENT_SECRET": "MmY3ZmU4NDMtZTA2Ni00Njg5LTkyYmMtOTRlMWE4NDY0NGYx",
-        "EXPO_PUBLIC_PHONEPE_BASE_URL": "https://api-preprod.phonepe.com/apis/pg-sandbox",
+        "EXPO_PUBLIC_PHONEPE_CLIENT_SECRET": "b5edb9fc-0b7f-4944-b1ea-7f17163e91d1",
+        "EXPO_PUBLIC_PHONEPE_AUTH_URL": "https://api.phonepe.com/apis/identity-manager/v1/oauth/token",
+        "EXPO_PUBLIC_PHONEPE_BASE_URL": "https://api.phonepe.com/apis/pg",
         "EXPO_PUBLIC_PHONEPE_REDIRECT_URL": "https://vibrantiq.local/phonepe-callback"
       }
     }

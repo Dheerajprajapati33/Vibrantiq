@@ -48,13 +48,28 @@ export default function Subscription() {
   }, []);
 
   const {
-    data: plans = [],
+    data: apiPlans = [],
     isLoading,
     isFetching,
     isError,
     error,
     refetch,
   } = useGetPlansQuery();
+
+  const extraLocalPlans = [
+    {
+      id: "local-2001-2year",
+      planName: "2 Year Plan",
+      title: "Premium 2 Year Plan",
+      duration: 730,
+      amount: 2001,
+      description: "Full access to all premium services for 2 years.",
+      status: "Active",
+      isLocal: true,
+    },
+  ];
+
+  const plans = [...apiPlans, ...extraLocalPlans];
 
   const getDurationDays = (duration) => {
     return Number(duration || 0);
