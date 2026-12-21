@@ -1,7 +1,11 @@
+import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { router } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   FlatList,
+  Image,
   ImageBackground,
   Platform,
   StyleSheet,
@@ -11,6 +15,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import { useShowUserMutation } from "../../redux/auth/authApi";
 
 import LabourModal from "../../components/LabourModal";
 import LawyerModal from "../../components/LawyerModal";
@@ -74,6 +80,38 @@ export default function Services() {
   const [lawyerModal, setLawyerModal] = useState(false);
   const [phonebookModal, setPhonebookModal] = useState(false);
   const [medicalModal, setMedicalModal] = useState(false);
+  const [userName, setUserName] = useState("");
+  const [profileImage, setProfileImage] = useState("");
+
+  const [showUser] = useShowUserMutation();
+
+  const loadUserHeader = async () => {
+    try {
+      const phone = await AsyncStorage.getItem("userPhone");
+      if (!phone) return;
+
+      const response = await showUser({ Phone: phone }).unwrap();
+      const parsedData =
+        typeof response === "string" ? JSON.parse(response) : response;
+      const data = parsedData?.[0];
+
+      setUserName(data?.Name || "");
+
+      if (data?.Img && data.Img !== "null") {
+        setProfileImage(`https://multimedia.anklegaming.biz/image/${data.Img}`);
+      } else {
+        setProfileImage("");
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUserHeader();
+    }, []),
+  );
 
   // Responsive columns
   const numColumns = width >= 1150 ? 4 : width >= 700 ? 3 : 2;
@@ -200,18 +238,42 @@ export default function Services() {
           },
         ]}
       >
-        <Text
-          style={[
-            styles.headerTitle,
-            {
-              fontSize: width >= 700 ? 34 : 28,
-            },
-          ]}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.push("/profilemenu")}
+          style={styles.profileHeaderButton}
         >
-          Services
-        </Text>
+          <View style={styles.profileHeaderLeft}>
+            <View style={styles.profileAvatarBadge}>
+              {profileImage ? (
+                <Image
+                  source={{ uri: profileImage }}
+                  style={styles.profileAvatarImage}
+                />
+              ) : (
+                <Ionicons name="person" size={24} color="#7C3AED" />
+              )}
+            </View>
+            <View>
+              <Text
+                style={[
+                  styles.headerTitle,
+                  {
+                    fontSize: width >= 700 ? 30 : 24,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {userName || "Profile"}
+              </Text>
+              <Text style={styles.headerSubtitle}>
+                Account, settings & support
+              </Text>
+            </View>
+          </View>
 
-        <Text style={styles.headerSubtitle}>Choose a service to continue</Text>
+          <Ionicons name="chevron-forward" size={24} color="#FFFFFF" />
+        </TouchableOpacity>
       </View>
 
       <SafeAreaView style={styles.safeArea}>
@@ -290,6 +352,33 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
 
+  profileHeaderButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+
+  profileHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  profileAvatarBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 14,
+    overflow: "hidden",
+  },
+
+  profileAvatarImage: {
+    width: "100%",
+    height: "100%",
+  },
+
   headerTitle: {
     fontWeight: "800",
     color: "#FFFFFF",
@@ -298,7 +387,7 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: "rgba(255,255,255,0.82)",
-    marginTop: 5,
+    marginTop: 2,
   },
 
   listWrapper: {

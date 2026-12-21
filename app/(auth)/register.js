@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -12,11 +13,67 @@ import {
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
+import { Picker } from "@react-native-picker/picker";
 import { router } from "expo-router";
 import OTPVerify from "react-native-otp-verify";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useSendOtpMutation } from "../../redux/auth/authApi";
+import {
+  fetchDistricts,
+  fetchStates,
+  fetchSubdistricts,
+} from "../../utils/lgdApi";
+
+const COUNTRIES = [
+  "INDIA",
+  "Afghanistan",
+  "Australia",
+  "Bangladesh",
+  "Bhutan",
+  "Brazil",
+  "Canada",
+  "China",
+  "France",
+  "Germany",
+  "Indonesia",
+  "Iran",
+  "Iraq",
+  "Ireland",
+  "Israel",
+  "Italy",
+  "Japan",
+  "Kenya",
+  "Kuwait",
+  "Malaysia",
+  "Maldives",
+  "Mexico",
+  "Myanmar",
+  "Nepal",
+  "Netherlands",
+  "New Zealand",
+  "Nigeria",
+  "Norway",
+  "Oman",
+  "Pakistan",
+  "Philippines",
+  "Qatar",
+  "Russia",
+  "Saudi Arabia",
+  "Singapore",
+  "South Africa",
+  "South Korea",
+  "Spain",
+  "Sri Lanka",
+  "Sweden",
+  "Switzerland",
+  "Thailand",
+  "Turkey",
+  "United Arab Emirates",
+  "United Kingdom",
+  "United States",
+  "Vietnam",
+];
 
 export default function Register() {
   const [addressOpen, setAddressOpen] = useState(false);
@@ -26,13 +83,106 @@ export default function Register() {
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");
 
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState("INDIA");
   const [stateName, setStateName] = useState("");
   const [city, setCity] = useState("");
   const [tehsil, setTehsil] = useState("");
   const [appHash, setAppHash] = useState("");
 
+  // LGD Hierarchy State (India only)
+  const [statesList, setStatesList] = useState([]);
+  const [districtsList, setDistrictsList] = useState([]);
+  const [tehsilsList, setTehsilsList] = useState([]);
+
+  const [selectedStateCode, setSelectedStateCode] = useState("");
+  const [selectedDistrictCode, setSelectedDistrictCode] = useState("");
+
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingTehsils, setLoadingTehsils] = useState(false);
+
+  const isIndia = country === "INDIA";
+
   const [sendOtp, { isLoading }] = useSendOtpMutation();
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadStates = async () => {
+      setLoadingStates(true);
+      try {
+        const list = await fetchStates();
+        if (isMounted) setStatesList(list);
+      } catch (err) {
+        console.error("Failed to load states:", err);
+      } finally {
+        if (isMounted) setLoadingStates(false);
+      }
+    };
+    loadStates();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleCountryChange = (selectedCountry) => {
+    setCountry(selectedCountry);
+    setStateName("");
+    setCity("");
+    setTehsil("");
+    setSelectedStateCode("");
+    setSelectedDistrictCode("");
+    setDistrictsList([]);
+    setTehsilsList([]);
+  };
+
+  const handleStateChange = async (stateCode) => {
+    setSelectedStateCode(stateCode);
+    const foundState = statesList.find(
+      (s) => String(s.code) === String(stateCode),
+    );
+    setStateName(foundState ? foundState.name : "");
+
+    setCity("");
+    setSelectedDistrictCode("");
+    setDistrictsList([]);
+    setTehsil("");
+    setTehsilsList([]);
+
+    if (stateCode) {
+      setLoadingDistricts(true);
+      try {
+        const dList = await fetchDistricts(stateCode);
+        setDistrictsList(dList);
+      } catch (err) {
+        console.error("Failed to load districts:", err);
+      } finally {
+        setLoadingDistricts(false);
+      }
+    }
+  };
+
+  const handleDistrictChange = async (distCode) => {
+    setSelectedDistrictCode(distCode);
+    const foundDistrict = districtsList.find(
+      (d) => String(d.code) === String(distCode),
+    );
+    setCity(foundDistrict ? foundDistrict.name : "");
+
+    setTehsil("");
+    setTehsilsList([]);
+
+    if (distCode) {
+      setLoadingTehsils(true);
+      try {
+        const tList = await fetchSubdistricts(distCode);
+        setTehsilsList(tList);
+      } catch (err) {
+        console.error("Failed to load tehsils:", err);
+      } finally {
+        setLoadingTehsils(false);
+      }
+    }
+  };
 
   useEffect(() => {
     const loadAppHash = async () => {
@@ -59,29 +209,32 @@ export default function Register() {
   }, []);
 
   const handleRegister = async () => {
-    if (!name) {
+    if (!name.trim()) {
       Alert.alert("Error", "Please enter name");
       return;
     }
 
-    if (!mobile) {
+    if (!mobile.trim()) {
       Alert.alert("Error", "Please enter mobile number");
       return;
     }
 
-    if (mobile.length !== 10) {
+    if (mobile.trim().length !== 10) {
       Alert.alert("Error", "Please enter valid mobile number");
       return;
     }
 
-    if (!password) {
+    if (!password.trim()) {
       Alert.alert("Error", "Please enter password");
       return;
     }
 
     const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    const fullAddress = `${country}, ${stateName}, ${city}, ${tehsil}`;
+    const fullAddress = [country, stateName, city, tehsil]
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .join(", ");
 
     try {
       await sendOtp({
@@ -210,7 +363,9 @@ export default function Register() {
           <View style={styles.card}>
             {/* Name */}
 
-            <Text style={styles.label}>नाम / Full Name</Text>
+            <Text style={styles.label}>
+              नाम / Full Name <Text style={styles.requiredStar}>*</Text>
+            </Text>
 
             <TextInput
               value={name}
@@ -222,7 +377,10 @@ export default function Register() {
 
             {/* Mobile */}
 
-            <Text style={styles.label}>मोबाइल नंबर / Mobile Number</Text>
+            <Text style={styles.label}>
+              मोबाइल नंबर / Mobile Number{" "}
+              <Text style={styles.requiredStar}>*</Text>
+            </Text>
 
             <TextInput
               value={mobile}
@@ -236,7 +394,9 @@ export default function Register() {
 
             {/* Password */}
 
-            <Text style={styles.label}>पासवर्ड / Password</Text>
+            <Text style={styles.label}>
+              पासवर्ड / Password <Text style={styles.requiredStar}>*</Text>
+            </Text>
 
             <TextInput
               value={password}
@@ -288,43 +448,160 @@ export default function Register() {
               <View>
                 <Text style={styles.label}>देश / Country</Text>
 
-                <TextInput
-                  value={country}
-                  onChangeText={setCountry}
-                  placeholder="Enter Country"
-                  placeholderTextColor="#999"
-                  style={styles.input}
-                />
+                <View style={styles.pickerBox}>
+                  <Picker
+                    selectedValue={country}
+                    onValueChange={handleCountryChange}
+                  >
+                    {COUNTRIES.map((c) => (
+                      <Picker.Item key={c} label={c} value={c} />
+                    ))}
+                  </Picker>
+                </View>
 
                 <Text style={styles.label}>राज्य / State</Text>
 
-                <TextInput
-                  value={stateName}
-                  onChangeText={setStateName}
-                  placeholder="Enter State"
-                  placeholderTextColor="#999"
-                  style={styles.input}
-                />
+                {isIndia ? (
+                  <View style={styles.pickerBox}>
+                    {loadingStates ? (
+                      <View style={styles.loadingBox}>
+                        <ActivityIndicator size="small" color="#7C3AED" />
+                        <Text style={styles.loadingText}>
+                          Loading States...
+                        </Text>
+                      </View>
+                    ) : (
+                      <Picker
+                        selectedValue={selectedStateCode}
+                        onValueChange={handleStateChange}
+                      >
+                        <Picker.Item
+                          label="Select State / राज्य चुनें"
+                          value=""
+                        />
+                        {statesList.map((state) => (
+                          <Picker.Item
+                            key={state.code}
+                            label={state.name}
+                            value={state.code}
+                          />
+                        ))}
+                      </Picker>
+                    )}
+                  </View>
+                ) : (
+                  <TextInput
+                    value={stateName}
+                    onChangeText={setStateName}
+                    placeholder="Enter State"
+                    placeholderTextColor="#999"
+                    style={styles.input}
+                  />
+                )}
 
                 <Text style={styles.label}>शहर / City</Text>
 
-                <TextInput
-                  value={city}
-                  onChangeText={setCity}
-                  placeholder="Enter City"
-                  placeholderTextColor="#999"
-                  style={styles.input}
-                />
+                {isIndia ? (
+                  <View style={styles.pickerBox}>
+                    {loadingDistricts ? (
+                      <View style={styles.loadingBox}>
+                        <ActivityIndicator size="small" color="#7C3AED" />
+                        <Text style={styles.loadingText}>
+                          Loading Cities...
+                        </Text>
+                      </View>
+                    ) : (
+                      <Picker
+                        selectedValue={selectedDistrictCode}
+                        enabled={!!selectedStateCode && !loadingDistricts}
+                        onValueChange={handleDistrictChange}
+                      >
+                        <Picker.Item
+                          label={
+                            selectedStateCode
+                              ? "Select City / शहर चुनें"
+                              : "First select state / पहले राज्य चुनें"
+                          }
+                          value=""
+                        />
+                        {districtsList.map((dist) => (
+                          <Picker.Item
+                            key={dist.code}
+                            label={dist.name}
+                            value={dist.code}
+                          />
+                        ))}
+                      </Picker>
+                    )}
+                  </View>
+                ) : (
+                  <TextInput
+                    value={city}
+                    onChangeText={setCity}
+                    placeholder="Enter City"
+                    placeholderTextColor="#999"
+                    style={styles.input}
+                  />
+                )}
 
                 <Text style={styles.label}>तहसील / Tehsil</Text>
 
-                <TextInput
-                  value={tehsil}
-                  onChangeText={setTehsil}
-                  placeholder="Enter Tehsil"
-                  placeholderTextColor="#999"
-                  style={styles.input}
-                />
+                {isIndia ? (
+                  selectedDistrictCode &&
+                  !loadingTehsils &&
+                  tehsilsList.length === 0 ? (
+                    <TextInput
+                      value={tehsil}
+                      onChangeText={setTehsil}
+                      placeholder="Enter Tehsil"
+                      placeholderTextColor="#999"
+                      style={styles.input}
+                    />
+                  ) : (
+                    <View style={styles.pickerBox}>
+                      {loadingTehsils ? (
+                        <View style={styles.loadingBox}>
+                          <ActivityIndicator size="small" color="#7C3AED" />
+                          <Text style={styles.loadingText}>
+                            Loading Tehsils...
+                          </Text>
+                        </View>
+                      ) : (
+                        <Picker
+                          selectedValue={tehsil}
+                          enabled={!!selectedDistrictCode && !loadingTehsils}
+                          onValueChange={setTehsil}
+                        >
+                          <Picker.Item
+                            label={
+                              selectedDistrictCode
+                                ? tehsilsList.length > 0
+                                  ? "Select Tehsil / तहसील चुनें"
+                                  : "No Tehsils Found"
+                                : "First select city / पहले शहर चुनें"
+                            }
+                            value=""
+                          />
+                          {tehsilsList.map((t) => (
+                            <Picker.Item
+                              key={t.code || t.name}
+                              label={t.name}
+                              value={t.name}
+                            />
+                          ))}
+                        </Picker>
+                      )}
+                    </View>
+                  )
+                ) : (
+                  <TextInput
+                    value={tehsil}
+                    onChangeText={setTehsil}
+                    placeholder="Enter Tehsil"
+                    placeholderTextColor="#999"
+                    style={styles.input}
+                  />
+                )}
               </View>
             )}
 
@@ -431,6 +708,11 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
 
+  requiredStar: {
+    color: "#EF4444",
+    fontWeight: "700",
+  },
+
   input: {
     height: 56,
     backgroundColor: "#F9FAFB",
@@ -440,6 +722,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E5E7EB",
     marginBottom: 10,
+  },
+
+  pickerBox: {
+    height: 56,
+    backgroundColor: "#F9FAFB",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    marginBottom: 10,
+    overflow: "hidden",
+    justifyContent: "center",
+  },
+
+  loadingBox: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  loadingText: {
+    marginLeft: 10,
+    fontSize: 14,
+    color: "#6B7280",
   },
 
   addressCard: {
