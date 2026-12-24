@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
@@ -83,8 +83,18 @@ export default function ProfileMenu() {
     },
     {
       icon: <Ionicons name="document-text-outline" size={20} color="#222" />,
-      title: "Terms and Conditions",
+      title: "Terms & Conditions",
       route: "/term",
+    },
+    {
+      icon: <MaterialIcons name="privacy-tip" size={20} color="#222" />,
+      title: "Privacy Policy",
+      route: "/privacypolicy",
+    },
+    {
+      icon: <Ionicons name="alert-circle-outline" size={20} color="#222" />,
+      title: "Disclaimer",
+      route: "/disclaimer",
     },
   ];
 
